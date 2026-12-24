@@ -36,6 +36,8 @@ val STONES = listOf(Color(0xFFB9B4AA), Color(0xFFA5A8A6), Color(0xFFC8BEAD), Col
 val GOLD = Color(0xFFE2A93B)
 /** How high the rock on the ground is. */
 const val ROCK = 90
+/** How far beyond the board a swaying stone reaches at the ends of its way: the widest stone, half of it out. The screen keeps that much room on either side. */
+private const val ROOM = 100f
 
 /**
  * Where the board of a cairn lies on the screen: [scale] pixels to a unit, with heights counted upwards from the bottom of the board.
@@ -43,7 +45,7 @@ const val ROCK = 90
  */
 class Frame private constructor(val cairn: Cairn, val scale: Float, private val left: Float, private val floor: Float, private val tall: Int) {
     /** The board in [area], a little below its middle, so that the ground is near the hand. A split screen can leave no room at all; the board is then small, never of no size. */
-    constructor(cairn: Cairn, area: Rect, tall: Int = cairn.tall) : this(cairn, minOf(area.width / Cairn.W, area.height / tall).coerceAtLeast(.02f), area, tall)
+    constructor(cairn: Cairn, area: Rect, tall: Int = cairn.tall) : this(cairn, minOf(area.width / (Cairn.W + 2 * ROOM), area.height / tall).coerceAtLeast(.02f), area, tall)
     private constructor(cairn: Cairn, scale: Float, area: Rect, tall: Int) : this(cairn, scale, area.center.x - Cairn.W * scale / 2, area.bottom - (area.height - tall * scale) * .3f, tall)
     /** This frame on its way to [other], [t] of the way there. */
     fun towards(other: Frame, t: Float) = Frame(cairn, scale + (other.scale - scale) * t, left + (other.left - left) * t, floor + (other.floor - floor) * t, tall)
@@ -51,7 +53,8 @@ class Frame private constructor(val cairn: Cairn, val scale: Float, private val 
     fun x(units: Float) = left + units * scale
     /** The y of a place [up] units above the bottom of the board. */
     fun y(up: Float) = floor - up * scale
-    val all get() = Rect(x(0f), y(tall.toFloat()), x(Cairn.W.toFloat()), y(0f))
+    /** The board with the room a swaying stone needs beside it. */
+    val all get() = Rect(x(-ROOM), y(tall.toFloat()), x(Cairn.W + ROOM), y(0f))
 }
 
 /** The outline of a stone [w] wide and [h] tall round its middle: a rounded slab, a little uneven, the same for the same [seed] every time. */

@@ -106,12 +106,15 @@ def pile(xml=None):
     l, t, r, bottom = (int(m[i]) for i in (4, 5, 6, 7))
     return {"total": int(m[1]), "count": int(m[2]), "slips": int(m[3] or 0), "stones": stones, "top": (stones[-1]["mid"], stones[-1]["wide"]) if stones else (500, 560),
             "rock": int(b[2]), "tap": ((l + r) / 2, t + (bottom - t) * .1)}
+def settled():
+    """The pile once the screen tells of every stone that was let go: a stone still on its way down is not yet told of as lying or as slipped off."""
+    p = pile(); return p if p and p["count"] + p["slips"] == len(steps()) else None
 def read(what, total=None):
-    p = wait(pile, 10)
+    p = wait(settled, 14)
     if p is None:
         # What the screen did tell is said and kept, so that a failure here can be told apart.
         xml = screen(); (OUT / "failed.xml").write_text(xml, "utf-8")
-        print(f"{what}: the screen told {len(xml)} characters, the cairn as {re.findall(r'content-desc=.(\d+번째 돌탑[^>]{0,50})', xml)[:2]}, {len(re.findall(r'받침돌', xml))} ground rock and {len(re.findall(r'번째 돌, ', xml))} stones", flush=True)
+        print(f"{what}: {len(steps())} stones were let go; the screen told {len(xml)} characters, the cairn as {re.findall(r'content-desc=.(\d+번째 돌탑[^>]{0,50})', xml)[:2]}, {len(re.findall(r'받침돌', xml))} ground rock and {len(re.findall(r'번째 돌, ', xml))} stones", flush=True)
     check(p is not None, f"{what}: the game tells a screen reader the cairn, the rock on the ground and every stone on it")
     if total: check(p["total"] == total, f"{what} is a cairn of {total} stones")
     under, floor, good = (500, 560), p["rock"], True
@@ -130,7 +133,7 @@ xs = []
 def let_go(what, p):
     """One tap: the stone comes down wherever it is just then. Whether it stays is reckoned here from where that was and checked against the game. Gives the pile after it."""
     n = len(steps()); tap(p["tap"]); check(lambda: len(steps()) == n + 1, f"{what}: a tap let the stone go, and where it came down was written down", 10)
-    x = int(steps()[-1]); xs.append(x); time.sleep(1.4); q = read(what); under, wide = p["top"]; edge = wide * .45; stays = abs(x - under) <= edge
+    x = int(steps()[-1]); xs.append(x); q = read(what); under, wide = p["top"]; edge = wide * .45; stays = abs(x - under) <= edge
     check(120 <= x <= 880, f"{what}: the stone came down at {x}, on the way it sways along")
     if abs(abs(x - under) - edge) > 6:
         check(q["count"] == p["count"] + (1 if stays else 0) and q["slips"] == p["slips"] + (0 if stays else 1), f"{what}: at {x} it was {'over' if stays else 'off'} the flat of what lay under it ({under:.0f} ± {edge:.0f}), and it {'stayed' if stays else 'slipped off'}")
@@ -142,7 +145,7 @@ def help_one(what, p, last=False):
     n = len(steps()); press(bulb, lambda: len(steps()) == n + 1, f"{what}: the helping hand let a stone go", 10)
     check(abs(int(steps()[-1]) - p["top"][0]) <= 2, f"{what}: it came down at {steps()[-1]}, right over what lay under it")
     if last: return None
-    time.sleep(1.6); q = read(what); check(q["count"] == p["count"] + 1 and q["slips"] == p["slips"] and q["stones"][-1]["neat"], f"{what}: it stayed, and lies right over the one under it")
+    q = read(what); check(q["count"] == p["count"] + 1 and q["slips"] == p["slips"] and q["stones"][-1]["neat"], f"{what}: it stayed, and lies right over the one under it")
     return q
 
 settle(); start()

@@ -140,6 +140,8 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
     // How tall the bars at the top and at the bottom really are: large type makes them taller than reckoned.
     var head by remember { mutableIntStateOf(0) }
     var foot by remember { mutableIntStateOf(0) }
+    // How straight the pile stands, as told: it changes when a stone has come to lie, not when it is let go.
+    var straight by remember { mutableIntStateOf(stacking.straight) }
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         val px = LocalDensity.current.density
@@ -183,7 +185,7 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
                         } else sound.tok(.07f)
                     }
                     // The next stone begins to sway once this one has settled, or has tumbled out of sight.
-                    if (f.t >= touch + (if (f.stays) SETTLE else TUMBLE)) { flight = null; waited[0] = 0f; version++ }
+                    if (f.t >= touch + (if (f.stays) SETTLE else TUMBLE)) { flight = null; waited[0] = 0f; straight = stacking.straight; version++ }
                 }
                 for (k in 0 until total) { if (squash[k] > 0f) squash[k] = maxOf(0f, squash[k] - dt / .22f); if (glow[k] > 0f) glow[k] = maxOf(0f, glow[k] - dt / 1.1f) }
                 if (!finished && stacking.done && flight == null) { finished = true; sound.bowl(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -230,8 +232,11 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
             for (m in motes) { val a = (m.life * 3).coerceAtMost(1f); drawCircle(listOf(GOLD, Color(0xFFF7A8C4), Color.White)[m.hue].copy(alpha = .85f * a), m.size * (.8f + .2f * sin(time * 3f + m.beat)), m.at + Offset(sin(time * 1.2f + m.beat) * 6 * px, 0f)) }
         }
         // The pile as a screen reader meets it: the cairn as a whole, where a double tap lets the stone go, the rock on the ground and every stone on it.
-        val lying = if (version >= 0) stacking.count else 0
-        val saying = if (finished) "${cairn.number}번째 돌탑, 돌 ${total}개를 다 쌓았어요" else "${cairn.number}번째 돌탑, 돌 ${total}개 가운데 ${lying}개 쌓음" + if (stacking.slips > 0) ", 미끄러진 돌 ${stacking.slips}번" else ""
+        // What is told runs behind the rules as what is drawn does: a stone still on its way down is not yet counted as lying on the pile, nor as slipped off.
+        val flying = if (version >= 0) flight else null
+        val lying = stacking.count - if (flying?.stays == true) 1 else 0
+        val slips = stacking.slips - if (flying?.stays == false) 1 else 0
+        val saying = if (finished) "${cairn.number}번째 돌탑, 돌 ${total}개를 다 쌓았어요" else "${cairn.number}번째 돌탑, 돌 ${total}개 가운데 ${lying}개 쌓음" + if (slips > 0) ", 미끄러진 돌 ${slips}번" else ""
         val open = !finished
         (if (finished && above != null) above else frame).all.let { m ->
             Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(m.left.roundToInt(), m.top.roundToInt()) }.size((m.width / px).dp, (m.height / px).dp).semantics {
@@ -258,7 +263,7 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
         }
         if (!finished) Row(Modifier.align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter).fillMaxWidth(side).heightIn(min = 60.dp).onSizeChanged { if (!wide) foot = it.height }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             // The words of the first cairns stay for the whole cairn: a bar that changed its height would move the pile under the falling stone.
-            Text(if (cairn.number == 1) "돌이 탑 위에 왔을 때 화면을 눌러 내려놓아요" else if (cairn.number == 2) "가운데에 가깝게 놓을수록 탑이 반듯해요" else if (version >= 0) "반듯함 ${stacking.straight}%" + (if (stacking.slips > 0) " · 미끄러진 돌 ${stacking.slips}번" else "") else "",
+            Text(if (cairn.number == 1) "돌이 탑 위에 왔을 때 화면을 눌러 내려놓아요" else if (cairn.number == 2) "가운데에 가깝게 놓을수록 탑이 반듯해요" else "반듯함 ${straight}%" + (if (slips > 0) " · 미끄러진 돌 ${slips}번" else ""),
                 Modifier.weight(1f).padding(start = 4.dp), color = place.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Tool(Icons.Outlined.Lightbulb, "가운데에 놓아 주기", place.ink) { letGo(true) }
         }
@@ -266,7 +271,7 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
         AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).padding(top = if (h / px >= 320) (top / px).dp else 0.dp).fillMaxWidth(side), enter = slideInVertically { it / 2 } + fadeIn()) {
             Column(Modifier.onSizeChanged { panel = it.height }.verticalScroll(rememberScrollState()).background(place.ground.copy(alpha = .94f)).padding(24.dp)) {
                 Text("돌 ${total}개를\n다 쌓았어요", color = place.ink, fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                Text("반듯함 ${stacking.straight}%. " + WORDS[cairn.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = place.ink, fontSize = 16.sp)
+                Text("반듯함 ${straight}%. " + WORDS[cairn.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = place.ink, fontSize = 16.sp)
                 Button(next, Modifier.widthIn(max = 360.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(place.ink, place.ground)) { Text("다음 돌탑으로", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }
