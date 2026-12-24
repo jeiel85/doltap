@@ -106,8 +106,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { sound.release(); super.onDestroy() }
 }
 
-private val WORDS = listOf("돌 하나에 마음 하나.", "천천히 올려도 탑은 높아져요.", "조금 비뚤어도 서 있으면 탑이에요.", "바람이 지나가도 탑은 그대로예요.", "오늘의 바람이 탑 위에 앉았어요.")
-
 /** How long the helping hand takes to bring a stone over the pile, a stone to come down, to settle, and to tumble off, in seconds. */
 private const val LEAD = .45f
 private const val FALL = .3f
@@ -271,7 +269,7 @@ private fun Play(stacking: Stacking, sound: Sound, soundOn: Boolean, setSound: (
         AnimatedVisibility(finished, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.BottomCenter).padding(top = if (h / px >= 320) (top / px).dp else 0.dp).fillMaxWidth(side), enter = slideInVertically { it / 2 } + fadeIn()) {
             Column(Modifier.onSizeChanged { panel = it.height }.verticalScroll(rememberScrollState()).background(place.ground.copy(alpha = .94f)).padding(24.dp)) {
                 Text("돌 ${total}개를\n다 쌓았어요", color = place.ink, fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                Text("반듯함 ${straight}%. " + WORDS[cairn.number % WORDS.size], Modifier.padding(top = 8.dp, bottom = 20.dp), color = place.ink, fontSize = 16.sp)
+                Text("반듯함 ${straight}%", Modifier.padding(top = 8.dp, bottom = 20.dp), color = place.ink, fontSize = 16.sp)
                 Button(next, Modifier.widthIn(max = 360.dp).fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp), colors = ButtonDefaults.buttonColors(place.ink, place.ground)) { Text("다음 돌탑으로", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }
